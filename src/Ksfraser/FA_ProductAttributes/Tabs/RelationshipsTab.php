@@ -95,7 +95,7 @@ class RelationshipsTab extends AbstractTab
         $this->setupBar($stockId);
 
         $related = $this->getRelatedRecords($stockId);
-        $labels  = $this->resolveLabels($related);
+        // $labels  = $this->resolveLabels($related); // REMOVED: resolveLabels does not exist
 
         echo '<div class="relationships-tab">';
 
