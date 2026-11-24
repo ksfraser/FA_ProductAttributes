@@ -350,6 +350,153 @@ class hooks_FA_ProductAttributes extends hooks
         return null;
     }
 
+    /**
+     * Responder: is this stock item a variation (has a parent product)?
+     *
+     * @param string $stockId FA stock_id
+     * @return bool True when the item is a variation child.
+     * @since 1.1.0
+     */
+    public function is_variation(string $stockId): bool
+    {
+        if (!$this->ksf_fa_common_available()) {
+            $this->render_missing_dependency_error();
+            return false;
+        }
+
+        $stockId = trim((string)$stockId);
+        if ($stockId === '') {
+            return false;
+        }
+
+        $services = $this->get_services();
+        $variationsDao = $services['variations_dao'] ?? null;
+        if ($variationsDao === null || !method_exists($variationsDao, 'isVariation')) {
+            return false;
+        }
+
+        return (bool)$variationsDao->isVariation($stockId);
+    }
+
+    /**
+     * Responder: is this stock item a variation parent (has child variations)?
+     *
+     * @param string $stockId FA stock_id
+     * @return bool True when the item has variation children.
+     * @since 1.1.0
+     */
+    public function is_variation_parent(string $stockId): bool
+    {
+        if (!$this->ksf_fa_common_available()) {
+            $this->render_missing_dependency_error();
+            return false;
+        }
+
+        $stockId = trim((string)$stockId);
+        if ($stockId === '') {
+            return false;
+        }
+
+        $services = $this->get_services();
+        $db = $services['db'] ?? null;
+        if ($db === null) {
+            return false;
+        }
+
+        $p = $db->getTablePrefix();
+        $result = $db->query(
+            "SELECT COUNT(*) as cnt FROM `{$p}product_attribute_assignments`
+             WHERE parent_stock_id = :stock
+               AND parent_stock_id IS NOT NULL
+               AND parent_stock_id != ''",
+            ['stock' => $stockId]
+        );
+
+        return (int)($result[0]['cnt'] ?? 0) > 0;
+    }
+
+    /**
+     * Return module capabilities for inter-module queries.
+     *
+     * @param array &$data Receives capabilities
+     * @param array|null $opts Options
+     * @return mixed
+     * @since 1.1.0
+     */
+    public function getModuleCapabilities(&$data, $opts = null)
+    {
+        $data['capabilities'] = [
+            'product_attributes',
+            'variable_products',
+            'product_variations',
+        ];
+        return $data;
+    }
+
+    /**
+     * Check whether this module has a specific capability.
+     *
+     * @param array &$data Result (has_capability => bool)
+     * @param array|null $opts Must include 'capability' key
+     * @return mixed
+     * @since 1.1.0
+     */
+    public function hasCapability(&$data, $opts = null)
+    {
+        $capability = $opts['capability'] ?? '';
+        $capabilities = [
+            'product_attributes',
+            'variable_products',
+            'product_variations',
+        ];
+        $data['has_capability'] = in_array($capability, $capabilities, true);
+        $data['module'] = $this->module_name;
+        return $data['has_capability'];
+    }
+
+    /**
+     * Generic capability request responder.
+     *
+     * Supports 'capabilities', 'constants', and 'has:<capability>'.
+     * Returns null for unknown request types so hook_invoke_first() can
+     * chain to the next module.
+     *
+     * @param array &$data Result bucket (by reference)
+     * @param array|null $opts Options (request)
+     * @return mixed Result of the requested operation or null
+     * @since 1.1.0
+     */
+    public function respondToCapabilityRequest(&$data, $opts = null)
+    {
+        $request = isset($opts['request']) ? $opts['request']
+            : (isset($data['request']) ? $data['request'] : 'capabilities');
+
+        $data['request'] = $request;
+        $data['module'] = $this->module_name;
+
+        if (strpos($request, 'has:') === 0) {
+            return $this->hasCapability($data, array('capability' => substr($request, 4)));
+        }
+
+        switch ($request) {
+            case 'capabilities':
+                return $this->getModuleCapabilities($data, $opts);
+            case 'constants':
+                $data['constants'] = array(
+                    'MODULE_NAME' => $this->module_name,
+                    'VERSION'     => $this->version,
+                );
+                return $data;
+            case 'get_product_identifiers':
+                return $this->get_product_identifiers($data, $opts);
+            case 'get_brand_name':
+                return $this->get_brand_name($data, $opts);
+            default:
+                $data['error'] = 'Unknown request type: ' . $request;
+                return null;
+        }
+    }
+
     private function load_autoloader()
     {
         // Load vendor autoloader (preferred path).
@@ -528,5 +675,117 @@ $registry->register(new RelationshipsTab($services['relationships_dao']));
         );
 
         return $GLOBALS['fa_product_attributes_services_cache'];
+    }
+
+    /**
+     * Get product identifiers for a stock item using proper lookup joins.
+     *
+     * Reads brand, manufacturer, and other identifiers from product_identifiers,
+     * joining product_identifier_lookups to resolve brand/manufacturer names
+     * from the curated lookup table rather than trusting denormalized names.
+     *
+     * @param array &$data Result bucket (by reference) - must include 'stock_id'
+     * @param array|null $opts Options
+     * @return mixed Array of identifier data or null
+     * @since 1.1.0
+     */
+    public function get_product_identifiers(&$data, $opts = null)
+    {
+        if (!$this->ksf_fa_common_available()) {
+            $this->render_missing_dependency_error();
+            return null;
+        }
+
+        $stockId = $data['stock_id'] ?? $opts['stock_id'] ?? '';
+        if ($stockId === '') {
+            return null;
+        }
+
+        $services = $this->get_services();
+        $db = $services['db'] ?? null;
+        if ($db === null) {
+            return null;
+        }
+
+        $p = $db->getTablePrefix();
+        $result = $db->query(
+            "SELECT i.*, l.name AS brand_lookup_name, l2.name AS manufacturer_lookup_name
+             FROM {$p}product_identifiers i
+             LEFT JOIN {$p}product_identifier_lookups l ON l.type = 'brand' AND l.name = i.brand
+             LEFT JOIN {$p}product_identifier_lookups l2 ON l2.type = 'manufacturer' AND l2.name = i.manufacturer
+             WHERE i.stock_id = :stock_id
+             LIMIT 1",
+            ['stock_id' => $stockId]
+        );
+
+        if (empty($result)) {
+            return null;
+        }
+
+        $row = $result[0];
+        $data['stock_id'] = $stockId;
+        $data['brand'] = $row['brand_lookup_name'] ?? $row['brand'] ?? '';
+        $data['brand_validated'] = $row['brand_lookup_name'] !== null;
+        $data['manufacturer'] = $row['manufacturer_lookup_name'] ?? $row['manufacturer'] ?? '';
+        $data['manufacturer_validated'] = $row['manufacturer_lookup_name'] !== null;
+        $data['upc'] = $row['upc'] ?? '';
+        $data['ean'] = $row['ean'] ?? '';
+        $data['gtin'] = $row['gtin'] ?? '';
+        $data['isbn'] = $row['isbn'] ?? '';
+        $data['asin'] = $row['asin'] ?? '';
+        $data['mpn'] = $row['mpn'] ?? '';
+        $data['internal_barcode'] = $row['internal_barcode'] ?? '';
+        $data['supplier_part_no'] = $row['supplier_part_no'] ?? '';
+        $data['model_no'] = $row['model_no'] ?? '';
+
+        return $data;
+    }
+
+    /**
+     * Get the brand name for a stock item via lookup table join.
+     *
+     * Returns null when the brand name in product_identifiers does not exist
+     * in product_identifier_lookups (type='brand'), ensuring we never export
+     * a denormalized/orphaned brand name.
+     *
+     * @param array &$data Result bucket (by reference) - must include 'stock_id'
+     * @param array|null $opts Options
+     * @return mixed Brand name string or null
+     * @since 1.1.0
+     */
+    public function get_brand_name(&$data, $opts = null)
+    {
+        if (!$this->ksf_fa_common_available()) {
+            $this->render_missing_dependency_error();
+            return null;
+        }
+
+        $stockId = $data['stock_id'] ?? $opts['stock_id'] ?? '';
+        if ($stockId === '') {
+            return null;
+        }
+
+        $services = $this->get_services();
+        $db = $services['db'] ?? null;
+        if ($db === null) {
+            return null;
+        }
+
+        $p = $db->getTablePrefix();
+        $result = $db->query(
+            "SELECT l.name AS brand_name
+             FROM {$p}product_identifiers i
+             INNER JOIN {$p}product_identifier_lookups l ON l.type = 'brand' AND l.name = i.brand
+             WHERE i.stock_id = :stock_id
+             LIMIT 1",
+            ['stock_id' => $stockId]
+        );
+
+        if (empty($result)) {
+            return null;
+        }
+
+        $data['brand'] = $result[0]['brand_name'] ?? '';
+        return $data['brand'];
     }
 }
