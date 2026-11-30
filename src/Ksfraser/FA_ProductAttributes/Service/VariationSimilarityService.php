@@ -245,7 +245,104 @@ class VariationSimilarityService
     }
 
     /**
+     * Infer a parent stock_id by stripping trailing variable indicators.
+     *
+     * Variable indicators are trailing dash-separated tokens that look like
+     * size/color/etc. codes: purely numeric (44, 42), short alphabetic
+     * (L, S, G, XL), or short alphanumeric (44G, G44). Stripping stops at the
+     * first token that does not look like a variable indicator.
+     *
+     * Examples:
+     *   belt-44    -> belt
+     *   belt-42    -> belt
+     *   prod-L-G   -> prod
+     *   shirt      -> shirt  (no dashes, returns as-is)
+     *   sashblue   -> sashblue  (no dash, no string matching)
+     *
+     * Languages that use compound words rather than hyphens (e.g. German)
+     * will not have their stock_ids split; the full stock_id is returned.
+     *
+     * @param string $stockId FA stock_id
+     * @return string Proposed parent stock_id, or the stock_id itself when no
+     *                variable suffix can be stripped.
+     */
+    public function inferParentStockId(string $stockId): string
+    {
+        $parts = explode('-', $stockId);
+        if (count($parts) <= 1) {
+            return $stockId;
+        }
+
+        $stem = $parts;
+        while (count($stem) > 1) {
+            $last = end($stem);
+            if (!$this->isVariableIndicator($last)) {
+                break;
+            }
+            array_pop($stem);
+        }
+
+        return implode('-', $stem);
+    }
+
+    /**
+     * Determine whether a dash-separated token looks like a variable
+     * indicator (size, color, finish, etc.) rather than part of the base
+     * product name.
+     *
+     * @param string $token
+     * @return bool True when the token looks like a variable indicator.
+     */
+    private function isVariableIndicator(string $token): bool
+    {
+        if ($token === '') {
+            return false;
+        }
+
+        // Purely numeric: 44, 42, 100
+        if (ctype_digit($token)) {
+            return true;
+        }
+
+        // Short alphabetic: L, S, G, XL, M (1-3 letters)
+        if (ctype_alpha($token) && strlen($token) <= 3) {
+            return true;
+        }
+
+        // Short alphanumeric: 44G, G44, 42XL
+        if (strlen($token) <= 5 && preg_match('/^[A-Za-z0-9]+$/', $token)
+            && preg_match('/[0-9]/', $token) && preg_match('/[A-Za-z]/', $token)
+        ) {
+            return true;
+        }
+
+        return false;
+    }
+
+    /**
+     * Group stock_ids in a category by inferred parent stock_id. Products
+     * whose inferred parent matches are treated as potential siblings of the
+     * same variable product family.
+     *
+     * @param int $categoryId
+     * @return array<string, array<string>> parent_stock_id => list of child stock_ids
+     */
+    public function groupByInferredParent(int $categoryId): array
+    {
+        $ids = $this->stockIdsInCategory($categoryId);
+        $groups = [];
+        foreach ($ids as $id) {
+            $parent = $this->inferParentStockId($id);
+            $groups[$parent][] = $id;
+        }
+        return $groups;
+    }
+
+    /**
      * Score every pair within a category; return those at/above threshold.
+     *
+     * parent_stock_id is the inferred parent (via suffix stripping) of the
+     * first stock_id in the pair, not merely the first item alphabetically.
      *
      * @param int $categoryId
      * @param float $threshold 0-100, combined score must be >= this
@@ -263,7 +360,7 @@ class VariationSimilarityService
                 $score = $this->scorePairFull($a, $b, $categoryId);
                 if ($score['combined'] >= $threshold) {
                     $out[$n] = [
-                        'parent_stock_id' => $a,
+                        'parent_stock_id' => $this->inferParentStockId($a),
                         'child_stock_id' => $b,
                         'stock_id' => $score['stock_id'],
                         'short_desc' => $score['short_desc'],

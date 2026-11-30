@@ -118,6 +118,60 @@ combos (recorded before this migration) still instantiate fine — they just hav
 value-assignment rows to record (acceptable legacy data; re-run Generate
 Combinations once to repopulate `value_set`).
 
+
+## Variation Similarity — parent inference via stock_id suffix stripping
+
+`VariationSimilarityService` scores product pairs within a category and writes
+candidates to `0_product_variation_suggestions` (see
+`sql/36_product_variation_suggestions.sql`). Score #1–3 are local:
+stock_id (similar_text + soundex), short description (similar_text), long
+description (similar_text). Score #4 is optional LLM via `ksf_FA_LLM`'s
+`ask_llm` hook (opt-in, off by default — see
+`public/variation-suggestions.php`).
+
+### Parent inference (`inferParentStockId`)
+
+`scoreCategory()` now sets `parent_stock_id` to the **inferred parent** of
+the first stock_id in the pair, obtained by stripping trailing dash-separated
+variable indicators:
+
+| Stock ID | Inferred parent | Reason |
+|---|---|---|
+| `belt-44` | `belt` | numeric suffix stripped |
+| `belt-42` | `belt` | numeric suffix stripped |
+| `prod-L-G` | `prod` | `G` then `L` stripped (1-char alphabetic) |
+| `belt` | `belt` | no dashes, returned as-is |
+| `sashblue` | `sashblue` | no dash — no string matching (see below) |
+
+A token is treated as a variable indicator when it is:
+- purely numeric (`44`, `42`, `100`), or
+- 1–3 alphabetic characters (`L`, `S`, `G`, `XL`, `M`), or
+- short alphanumeric (`44G`, `G44`, 1–5 chars, mixed alpha+numeric)
+
+Stripping stops at the first token that does NOT look like a variable
+indicator, so `shirt-blue-large` keeps `blue` (4 chars, not short enough to
+strip as a code) and `abc-def-ghi` is left intact.
+
+### Known limitations (documented, not coded)
+
+1. **No string/name matching.** `sash`, `sashblue`, `sashred` are NOT
+   recognized as variations of each other because there is no dash separator.
+   String-prefix/fuzzy matching on the product name portion is deliberately
+   NOT implemented; language morphology varies too much (e.g. German compound
+   words like `Gürtel44` vs `Gürtel42` have no hyphen at all). The admin
+   designates the parent manually on the review screen when local scoring
+   surfaces a candidate pair.
+
+2. **Parent must share the category.** `scoreCategory()` only compares
+   products within the same FA `category_id`. Cross-category variable products
+   are not surfaced.
+
+3. **No auto-promotion to `product_hierarchy`.** Accepting a suggestion writes
+   the link to `0_product_variation_suggestions` (status = `accepted`) but does
+   NOT create `product_attribute_assignments` or `product_hierarchy` rows. The
+   Variations tab / a separate promotion step is responsible for materializing
+   the relationship.
+
 ## REPO WORKFLOW — dev tree vs integration/test tree (IMPORTANT, user directive)
 
 Two parallel checkouts exist and agents routinely edit the wrong one:
