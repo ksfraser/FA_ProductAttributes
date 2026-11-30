@@ -32,8 +32,11 @@ $msg = '';
 // Save separator preference
 if (isset($_POST['save_separator'])) {
     $sep = $_POST['attr_separator'] ?? '-';
-    $service->setAttrSeparator($sep);
-    $msg = _('Attribute separator saved: ') . htmlspecialchars($sep);
+    if ($service->setAttrSeparator($sep)) {
+        $msg = _('Attribute separator saved: ') . htmlspecialchars($sep);
+    } else {
+        display_error(_('Invalid separator. Use a single non-alphanumeric character (e.g. -, _, ., /, \\, |, :, +).'));
+    }
 }
 
 if (isset($_POST['run_scoring'])) {
@@ -111,7 +114,7 @@ start_table(TABLESTYLE);
 table_section_title(_('Attribute Separator'));
 
 text_row(_('Separator character:'), 'attr_separator', $sep, 5, 1);
-echo '<span style="color:#999;font-size:11px;"> ' . _('Used to split stock_id into parent + variable parts (e.g. "belt-44" splits on "-"). Change to "_" or "." if your stock_ids use those separators.') . '</span>';
+echo '<span style="color:#999;font-size:11px;"> ' . _('Used to split stock_id into parent + variable parts (e.g. "belt-44" splits on "-"). Change to "_" or "." if your stock_ids use those separators. "/" "\\" "|" ":" "+" are also supported. Must be a single non-alphanumeric character. Cyrillic, German umlauts, and other multibyte UTF-8 characters are supported as separator bytes but may cause issues in URLs, SQL, and file paths—ASCII punctuation is safest.') . '</span>';
 submit_center_first('save_separator', _('Save Separator'));
 end_form();
 

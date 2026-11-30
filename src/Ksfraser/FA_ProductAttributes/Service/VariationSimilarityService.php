@@ -53,12 +53,22 @@ class VariationSimilarityService
     /**
      * Set the attribute separator used when parsing stock_id suffixes.
      *
-     * @param string $separator Single-character separator (e.g. '-', '_', '.')
-     * @return bool True on success
+     * @param string $separator Single non-alphanumeric separator character
+     *                            (e.g. '-', '_', '.', '/', '\\', '|', ':', '+')
+     * @return bool True on success, false when the separator is invalid
      */
     public function setAttrSeparator(string $separator): bool
     {
-        $separator = substr($separator, 0, 1);
+        $separator = mb_substr($separator, 0, 1, 'UTF-8');
+        if ($separator === '' || $separator === ' ') {
+            return false;
+        }
+        if (mb_ereg_match('^[[:alnum:]]$', $separator)) {
+            return false;
+        }
+        if (preg_match('/[\x00-\x1f\x7f]/u', $separator)) {
+            return false;
+        }
         $this->separator = $separator;
         return set_pref('ksf_pa_attr_separator', $separator);
     }
