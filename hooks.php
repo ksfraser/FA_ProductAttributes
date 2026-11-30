@@ -172,6 +172,7 @@ class hooks_FA_ProductAttributes extends hooks
             '33_product_condition_defs.sql',
             '34_product_condition_assignments.sql',
             '35_product_condition_defs_seed.sql',
+            '36_product_variation_suggestions.sql',
         );
 
         foreach ($files as $file) {
@@ -491,6 +492,17 @@ class hooks_FA_ProductAttributes extends hooks
                 return $this->get_product_identifiers($data, $opts);
             case 'get_brand_name':
                 return $this->get_brand_name($data, $opts);
+            case 'variation_suggestions':
+                $data['available'] = true;
+                $data['module'] = $this->module_name;
+                $data['scores'] = [
+                    'stock_id' => 'similar_text/soundex',
+                    'short_desc' => 'similar_text',
+                    'long_desc' => 'similar_text',
+                    'llm' => 'optional via ksf_FA_LLM ask_llm hook (score #4)',
+                ];
+                $data['admin_page'] = $GLOBALS['path_to_root'] . '/modules/' . $this->module_name . '/public/variation-suggestions.php';
+                return $data;
             default:
                 $data['error'] = 'Unknown request type: ' . $request;
                 return null;

@@ -1,0 +1,22 @@
+CREATE TABLE IF NOT EXISTS `0_product_variation_suggestions` (
+  `id` INT(11) NOT NULL AUTO_INCREMENT,
+  `parent_stock_id` VARCHAR(32) NOT NULL,
+  `child_stock_id` VARCHAR(32) NOT NULL,
+  `category_id` INT(11) NOT NULL,
+  `score_stock_id` DECIMAL(5,2) NOT NULL DEFAULT 0.00,
+  `score_short_desc` DECIMAL(5,2) NOT NULL DEFAULT 0.00,
+  `score_long_desc` DECIMAL(5,2) NOT NULL DEFAULT 0.00,
+  `score_llm` DECIMAL(5,2) NULL DEFAULT NULL,
+  `combined_score` DECIMAL(5,2) NOT NULL DEFAULT 0.00,
+  `status` ENUM('pending','accepted','rejected','false_positive') NOT NULL DEFAULT 'pending',
+  `reviewed_by` VARCHAR(32) NULL DEFAULT NULL,
+  `reviewed_ts` TIMESTAMP NULL DEFAULT NULL,
+  `notes` VARCHAR(255) NULL DEFAULT NULL,
+  `created_ts` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uq_parent_child` (`parent_stock_id`, `child_stock_id`),
+  KEY `idx_parent` (`parent_stock_id`),
+  KEY `idx_child` (`child_stock_id`),
+  KEY `idx_category` (`category_id`),
+  KEY `idx_status` (`status`)
+);
