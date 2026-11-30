@@ -30,10 +30,37 @@ class VariationSimilarityService
     /** @var string */
     private $prefix;
 
+    /** @var string Attribute separator used in stock_id suffixes ('-', '_', '.', etc.) */
+    private $separator;
+
     public function __construct(DbAdapterInterface $db)
     {
         $this->db = $db;
         $this->prefix = $db->getTablePrefix();
+        $this->separator = (string)(get_pref('ksf_pa_attr_separator') ?? '-');
+    }
+
+    /**
+     * Get the attribute separator used when parsing stock_id suffixes.
+     *
+     * @return string Separator character (e.g. '-', '_', '.')
+     */
+    public function getAttrSeparator(): string
+    {
+        return $this->separator;
+    }
+
+    /**
+     * Set the attribute separator used when parsing stock_id suffixes.
+     *
+     * @param string $separator Single-character separator (e.g. '-', '_', '.')
+     * @return bool True on success
+     */
+    public function setAttrSeparator(string $separator): bool
+    {
+        $separator = substr($separator, 0, 1);
+        $this->separator = $separator;
+        return set_pref('ksf_pa_attr_separator', $separator);
     }
 
     /**
@@ -268,7 +295,7 @@ class VariationSimilarityService
      */
     public function inferParentStockId(string $stockId): string
     {
-        $parts = explode('-', $stockId);
+        $parts = explode($this->separator, $stockId);
         if (count($parts) <= 1) {
             return $stockId;
         }
@@ -282,7 +309,7 @@ class VariationSimilarityService
             array_pop($stem);
         }
 
-        return implode('-', $stem);
+        return implode($this->separator, $stem);
     }
 
     /**

@@ -29,6 +29,13 @@ $service = new VariationSimilarityService($db);
 
 $msg = '';
 
+// Save separator preference
+if (isset($_POST['save_separator'])) {
+    $sep = $_POST['attr_separator'] ?? '-';
+    $service->setAttrSeparator($sep);
+    $msg = _('Attribute separator saved: ') . htmlspecialchars($sep);
+}
+
 if (isset($_POST['run_scoring'])) {
     $catId = (int)($_POST['category_id'] ?? 0);
     $threshold = (float)($_POST['threshold'] ?? 70.0);
@@ -86,7 +93,26 @@ foreach ($cats as $c) {
 echo '</select></td></tr>';
 
 text_row(_('Score threshold (0-100):'), 'threshold', '70', 10, 5);
+
+$sep = $service->getAttrSeparator();
+echo "<tr><td class='label'>" . _('Attribute separator:') . "</td><td>";
+echo '<input type="text" name="attr_separator" value="' . htmlspecialchars($sep) . '" size="5" maxlength="1">';
+echo '<span style="color:#999;font-size:11px;"> ' . _('Single char used to split stock_id suffixes (e.g. belt-44 uses "-").') . '</span>';
+echo '</td></tr>';
+
 submit_center_first('run_scoring', _('Score & Save Suggestions'));
+end_form();
+
+end_table(1);
+br();
+
+start_form();
+start_table(TABLESTYLE);
+table_section_title(_('Attribute Separator'));
+
+text_row(_('Separator character:'), 'attr_separator', $sep, 5, 1);
+echo '<span style="color:#999;font-size:11px;"> ' . _('Used to split stock_id into parent + variable parts (e.g. "belt-44" splits on "-"). Change to "_" or "." if your stock_ids use those separators.') . '</span>';
+submit_center_first('save_separator', _('Save Separator'));
 end_form();
 
 end_table(1);
