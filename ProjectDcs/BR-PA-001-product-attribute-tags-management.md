@@ -29,3 +29,8 @@ tags before re-applying category-derived tags.
    re-applied after `syncAssignments` clears the tag list.
 3. The DDL field name shall be `pa_category_id` (consistent with the Add
    Category button's POST key).
+
+## Relationships
+
+**Use Cases:** `FA_ProductAttributes/ProjectDcs/UC-PA-001-manage-product-attribute-tags.md`
+**Tests:** UAT-PA-001

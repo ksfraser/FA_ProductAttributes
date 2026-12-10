@@ -26,3 +26,8 @@ picker rely on this table to list and filter variations.
 3. Assignments are sorted by the category's `sort_order` (royal order).
 4. Parent shipping attributes are cloned when a `ShippingAttributesDao` is
    available.
+
+## Relationships
+
+**Use Cases:** `FA_ProductAttributes/ProjectDcs/UC-PA-002-generate-product-variations.md`
+**Tests:** UAT-PA-002

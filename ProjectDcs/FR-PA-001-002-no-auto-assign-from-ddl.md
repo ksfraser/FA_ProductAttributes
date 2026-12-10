@@ -28,3 +28,8 @@ it as an assignment causes removed categories to be silently re-added.
    `handleTagSave()`.
 2. Only the `pa_category_add` button handler (in `handlePostActions`) may
    trigger `addCategoryAssignment()`.
+
+## Relationships
+
+**Use Cases:** `FA_ProductAttributes/ProjectDcs/UC-PA-001-manage-product-attribute-tags.md`
+**Tests:** UAT-PA-001

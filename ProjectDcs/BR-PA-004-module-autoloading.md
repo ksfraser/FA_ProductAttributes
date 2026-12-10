@@ -24,3 +24,8 @@ same FQCN was already registered by the consuming module's PSR-4 autoloader.
    `composer install` directly via `exec()`.
 3. No reference to `ksfraser\FrontAccounting\Common\Utils\ComposerDependencies`
    in the autoloader path.
+
+## Relationships
+
+**Use Cases:** `FA_ProductAttributes/ProjectDcs/UC-PA-004-autoload-module-dependencies.md`
+**Tests:** UAT-PA-004

@@ -41,3 +41,8 @@ and apply the FULL PA-attribute clone to each raised child.
 7. It reconciles this parent's children against the pool (see BR-PA-005
    Acceptance Criteria 6) and returns a message listing created / removed /
    inactivated / with-stock counts.
+
+## Relationships
+
+**Use Cases:** `FA_ProductAttributes/ProjectDcs/UC-PA-005-batch-generate-variations.md`
+**Tests:** UAT-PA-005

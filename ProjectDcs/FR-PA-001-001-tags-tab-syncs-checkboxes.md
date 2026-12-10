@@ -20,3 +20,8 @@ tag IDs from `$_POST['product_tags']`.
 1. `syncAssignments` is called exactly once per Save.
 2. The tag ID array is `array_map('intval', $_POST['product_tags'])`.
 3. If no tags are selected, an empty array is passed.
+
+## Relationships
+
+**Use Cases:** `FA_ProductAttributes/ProjectDcs/UC-PA-001-manage-product-attribute-tags.md`
+**Tests:** UAT-PA-001

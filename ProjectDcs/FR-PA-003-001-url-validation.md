@@ -20,3 +20,8 @@ reject empty values with `display_error('A URL is required.')`. The DAO's
 1. `$url = trim((string)($_POST['url'] ?? ''))`.
 2. If `$url === ''`, call `display_error()` and return.
 3. `dao->add()` is only called for non-empty URLs.
+
+## Relationships
+
+**Use Cases:** `FA_ProductAttributes/ProjectDcs/UC-PA-003-manage-product-urls.md`
+**Tests:** UAT-PA-003

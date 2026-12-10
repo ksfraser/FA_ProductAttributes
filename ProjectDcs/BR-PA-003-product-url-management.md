@@ -16,3 +16,8 @@ provided before persisting.
 2. Empty or whitespace-only URLs are rejected with an error message.
 3. Users can delete individual URLs with confirmation.
 4. The URL field uses `type="url"` for browser-level validation.
+
+## Relationships
+
+**Use Cases:** `FA_ProductAttributes/ProjectDcs/UC-PA-003-manage-product-urls.md`
+**Tests:** UAT-PA-003

@@ -22,3 +22,8 @@ remove a category-derived tag.
    to get all assigned categories.
 2. For each assigned category, `autoSyncCategoryTag($stockId, $catId, true)`
    is called to ensure the tag exists and is linked.
+
+## Relationships
+
+**Use Cases:** `FA_ProductAttributes/ProjectDcs/UC-PA-001-manage-product-attribute-tags.md`
+**Tests:** UAT-PA-001

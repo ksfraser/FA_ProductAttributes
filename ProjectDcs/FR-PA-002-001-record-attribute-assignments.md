@@ -24,3 +24,8 @@ linked to the parent via `parent_stock_id`.
 3. The `$parentStockId` parameter is the parent's stock_id.
 4. Combinations are sorted by `sortCombinationByRoyalOrder()` before
    recording.
+
+## Relationships
+
+**Use Cases:** `FA_ProductAttributes/ProjectDcs/UC-PA-002-generate-product-variations.md`
+**Tests:** UAT-PA-002

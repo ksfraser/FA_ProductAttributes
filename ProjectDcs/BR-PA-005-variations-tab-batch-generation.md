@@ -74,3 +74,8 @@ across paths. The design was converged to the two-action model so that:
 - plugin-tests/GenerateCombosActionTest.php
 - plugin-tests/CreateChildProductActionTest.php
 - plugin-tests/Variations/CombosDaoTest.php
+
+## Relationships
+
+**Use Cases:** `FA_ProductAttributes/ProjectDcs/UC-PA-005-batch-generate-variations.md`
+**Tests:** UAT-PA-005

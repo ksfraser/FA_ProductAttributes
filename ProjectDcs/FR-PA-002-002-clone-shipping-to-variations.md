@@ -21,3 +21,8 @@ shipping record, the operation is a silent no-op.
 2. Fetch the parent's shipping record via `get($parentId)`.
 3. If null, return immediately.
 4. Strip the `stock_id` key and call `upsert($childId, $data)`.
+
+## Relationships
+
+**Use Cases:** `FA_ProductAttributes/ProjectDcs/UC-PA-002-generate-product-variations.md`
+**Tests:** UAT-PA-002
