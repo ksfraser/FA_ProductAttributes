@@ -37,30 +37,13 @@ class VariationActionButtons
 
         echo '<p>';
         echo $this->button('generate_combos', _('Generate Combinations'));
-        echo '</p>';
-        echo '<p>';
-        echo $this->checkbox('clone_sales_price', _('Clone Sales Price'));
         echo ' ';
-        echo $this->checkbox('clone_purchase_data', _('Clone Purchase Data'));
-        echo ' ';
-        echo $this->checkbox('clone_urls', _('Clone URLs'));
-        echo ' ';
-        echo $this->checkbox('clone_media', _('Clone Media'));
-        echo '</p>';
-        echo '<p>';
         echo $this->button('create_child_product', _('Create Child Product'), $disabled);
         echo '</p>';
 
         if ($disabled) {
             echo '<p class="pa_btn_hint"><small>' . _('Create Child Product requires a saved combination set — run Generate Combinations first.') . '</small></p>';
         }
-    }
-
-    private function checkbox(string $name, string $label): string
-    {
-        $name = htmlspecialchars($name, ENT_QUOTES);
-        $label = htmlspecialchars($this->localise($label), ENT_QUOTES);
-        return '<label><input type="checkbox" name="' . $name . '" id="' . $name . '" value="1"> ' . $label . '</label>';
     }
 
     /**

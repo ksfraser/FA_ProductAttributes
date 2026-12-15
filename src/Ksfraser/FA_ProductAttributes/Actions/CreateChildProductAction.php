@@ -149,7 +149,6 @@ class CreateChildProductAction
                 $this->coreDao->setProductParent($childStockId, $stockId);
                 $this->recordAssignments($childStockId, (array)($combo['value_set'] ?? []), $stockId);
                 $this->cloneProductAttributes($childStockId, $stockId);
-                $this->cloneSelectedOptionalData($childStockId, $stockId, $postData);
                 $this->combosDao->markInstantiated((int)$combo['id'], $childStockId);
                 $created++;
             } catch (\Exception $e) {
@@ -312,10 +311,6 @@ class CreateChildProductAction
             'product_condition_assignments',
         ];
 
-        $skipColumnsByTable = [
-            'product_identifiers' => ['upc', 'ean', 'gtin', 'isbn', 'asin', 'internal_barcode'],
-        ];
-
         foreach ($clonableTables as $table) {
             $tbl = $p . $table;
 
@@ -342,9 +337,6 @@ class CreateChildProductAction
                         continue;
                     }
                     if ($k === 'id') {
-                        continue;
-                    }
-                    if (isset($skipColumnsByTable[$table]) && in_array($k, $skipColumnsByTable[$table], true)) {
                         continue;
                     }
                     $copied[$k] = ($k === 'stock_id') ? $childId : $v;
@@ -397,104 +389,5 @@ class CreateChildProductAction
             ['stock_id' => $stockId]
         );
         return !empty($rows);
-    }
-
-    /**
-     * @param array<string,mixed> $postData
-     */
-    private function cloneSelectedOptionalData(string $childId, string $parentStockId, array $postData): void
-    {
-        if (!empty($postData['clone_sales_price'])) {
-            $this->cloneSalesPrices($childId, $parentStockId);
-        }
-        if (!empty($postData['clone_purchase_data'])) {
-            $this->clonePurchaseData($childId, $parentStockId);
-        }
-        if (!empty($postData['clone_urls'])) {
-            $this->cloneUrlAttachments($childId, $parentStockId);
-        }
-        if (!empty($postData['clone_media'])) {
-            $this->cloneMedia($childId, $parentStockId);
-        }
-    }
-
-    private function cloneSalesPrices(string $childId, string $parentStockId): void
-    {
-        $p = $this->db->getTablePrefix();
-        $rows = $this->db->query(
-            "SELECT * FROM `{$p}prices` WHERE stock_id = :stock_id",
-            ['stock_id' => $parentStockId]
-        );
-        foreach ($rows as $row) {
-            $this->db->execute(
-                "INSERT INTO `{$p}prices` (stock_id, sales_type_id, curr_abrev, price) VALUES (:stock_id, :sales_type_id, :curr_abrev, :price)",
-                [
-                    'stock_id' => $childId,
-                    'sales_type_id' => $row['sales_type_id'] ?? 0,
-                    'curr_abrev' => $row['curr_abrev'] ?? '',
-                    'price' => $row['price'] ?? 0,
-                ]
-            );
-        }
-    }
-
-    private function clonePurchaseData(string $childId, string $parentStockId): void
-    {
-        $p = $this->db->getTablePrefix();
-        $rows = $this->db->query(
-            "SELECT * FROM `{$p}purch_data` WHERE stock_id = :stock_id",
-            ['stock_id' => $parentStockId]
-        );
-        foreach ($rows as $row) {
-            $copied = $row;
-            unset($copied['id']);
-            $copied['stock_id'] = $childId;
-            $cols = array_keys($copied);
-            $ph = array_map(function ($c) { return ':' . $c; }, $cols);
-            $this->db->execute(
-                "INSERT INTO `{$p}purch_data` (`" . implode('`, `', $cols) . "`) VALUES (" . implode(', ', $ph) . ")",
-                $copied
-            );
-        }
-    }
-
-    private function cloneUrlAttachments(string $childId, string $parentStockId): void
-    {
-        $this->cloneTableRows('product_media_attachments', $childId, $parentStockId);
-    }
-
-    private function cloneMedia(string $childId, string $parentStockId): void
-    {
-        $this->cloneTableRows('product_media', $childId, $parentStockId);
-    }
-
-    private function cloneTableRows(string $table, string $childId, string $parentStockId): void
-    {
-        $p = $this->db->getTablePrefix();
-        $tbl = $p . $table;
-        $rows = $this->db->query("SELECT * FROM `" . $tbl . "` WHERE stock_id = :stock_id", ['stock_id' => $parentStockId]);
-        if (empty($rows)) {
-            return;
-        }
-        $colsInfo = $this->db->query("SHOW COLUMNS FROM `" . $tbl . "`");
-        $existingCols = array_column($colsInfo, 'Field');
-        foreach ($rows as $row) {
-            $copied = [];
-            foreach ($row as $k => $v) {
-                if (!in_array($k, $existingCols, true) || $k === 'id') {
-                    continue;
-                }
-                $copied[$k] = ($k === 'stock_id') ? $childId : $v;
-            }
-            if (empty($copied)) {
-                continue;
-            }
-            $cols = array_keys($copied);
-            $ph = array_map(function ($c) { return ':' . $c; }, $cols);
-            $this->db->execute(
-                "INSERT INTO `" . $tbl . "` (`" . implode('`, `', $cols) . "`) VALUES (" . implode(', ', $ph) . ")",
-                $copied
-            );
-        }
     }
 }
