@@ -74,56 +74,87 @@ class RelationshipsTab extends AbstractTab
 
     public function renderTabContent(string $stockId): void
     {
-        // Handle mutating requests before rendering.
-        if ($stockId !== '') {
-            if (isset($_GET['remove_rel_type'])) {
-                $this->removeRelationship(
-                    $stockId,
-                    (string) $_GET['remove_rel_type'],
-                    (string) $_GET['remove_rel_id'],
-                    isset($_GET['remove_rel_role']) ? (string) $_GET['remove_rel_role'] : null
-                );
-                display_notification(_('Relationship removed.'));
-            } elseif (isset($_POST['relate_record_action'])) {
-                $rhsType = (string) ($_POST['relate_type'] ?? '');
-                $rhsId   = (string) ($_POST['relate_record'] ?? '');
-                $this->doRelate($stockId, $rhsType, $rhsId);
-                display_notification(_('Record related.'));
+        try {
+            // Handle mutating requests before rendering.
+            if ($stockId !== '') {
+                if (isset($_GET['remove_rel_type'])) {
+                    $this->removeRelationship(
+                        $stockId,
+                        (string) $_GET['remove_rel_type'],
+                        (string) $_GET['remove_rel_id'],
+                        isset($_GET['remove_rel_role']) ? (string) $_GET['remove_rel_role'] : null
+                    );
+                    display_notification(_('Relationship removed.'));
+                } elseif (isset($_POST['relate_record_action'])) {
+                    $rhsType = (string) ($_POST['relate_type'] ?? '');
+                    $rhsId   = (string) ($_POST['relate_record'] ?? '');
+                    $this->doRelate($stockId, $rhsType, $rhsId);
+                    display_notification(_('Record related.'));
+                }
+            }
+
+            $this->setupBar($stockId);
+
+            $related = $this->getRelatedRecords($stockId);
+            $parent = $this->resolveParentStockId($stockId);
+
+            echo '<div class="relationships-tab">';
+            if ($parent !== '' && $parent !== $stockId) {
+                echo '<p><strong>' . htmlspecialchars(_('This Product'), ENT_QUOTES, 'UTF-8') . ':</strong> '
+                    . htmlspecialchars($stockId, ENT_QUOTES, 'UTF-8')
+                    . ' <small>(' . htmlspecialchars(_('variation of'), ENT_QUOTES, 'UTF-8') . ' '
+                    . htmlspecialchars($parent, ENT_QUOTES, 'UTF-8') . ')</small></p>';
+            } else {
+                echo '<p><strong>' . htmlspecialchars(_('Product'), ENT_QUOTES, 'UTF-8') . ':</strong> '
+                    . htmlspecialchars($stockId, ENT_QUOTES, 'UTF-8') . '</p>';
+            }
+
+            // ---- Relate-to bar (shared component) ----------------------------
+            echo $this->bar->render();
+
+            // ---- Related-records display (shared renderer) ---------------
+            $renderer = new DefaultRelatedRecordsRenderer(array(
+                'css_class'    => 'related-records',
+                'header_class' => 'related-header',
+                'table_class'  => 'related-table',
+                'table_border' => true,
+                'type_labels'  => $this->registry->typeLabels(),
+                'label_resolver' => array($this, 'resolveLabel'),
+                'url_resolver'   => array($this, 'resolveUrl'),
+                'remove_resolver' => array($this, 'renderRemove'),
+                'escape'         => array($this, 'esc'),
+                'translate'      => function ($v) { return _( $v ); },
+            ));
+
+            echo $renderer->renderRelatedRecords(
+                'item',
+                $stockId,
+                $related,
+                array()
+            );
+
+            echo '</div>';
+        } catch (\Throwable $e) {
+            display_error('Relationships tab error: ' . $e->getMessage());
+        }
+    }
+
+    private function resolveParentStockId(string $stockId): string
+    {
+        $stockId = trim($stockId);
+        if ($stockId === '' || !function_exists('db_query') || !function_exists('db_escape')) {
+            return '';
+        }
+        $p = defined('TB_PREF') ? TB_PREF : '0_';
+        $sql = "SELECT parent_stock_id FROM `" . $p . "product_hierarchy` WHERE child_stock_id=" . db_escape($stockId) . " LIMIT 1";
+        $res = @db_query($sql, 'could not get parent');
+        if ($res) {
+            $row = function_exists('db_fetch_row') ? db_fetch_row($res) : null;
+            if (is_array($row) && !empty($row[0])) {
+                return (string)$row[0];
             }
         }
-
-        $this->setupBar($stockId);
-
-        $related = $this->getRelatedRecords($stockId);
-        // $labels  = $this->resolveLabels($related); // REMOVED: resolveLabels does not exist
-
-        echo '<div class="relationships-tab">';
-
-        // ---- Relate-to bar (shared component) ----------------------------
-        echo $this->bar->render();
-
-        // ---- Twistie related-records display (shared renderer) -----------
-        $renderer = new DefaultRelatedRecordsRenderer(array(
-            'css_class'    => 'related-records',
-            'header_class' => 'related-header',
-            'table_class'  => 'related-table',
-            'table_border' => true,
-            'type_labels'  => $this->registry->typeLabels(),
-            'label_resolver' => array($this, 'resolveLabel'),
-            'url_resolver'   => array($this, 'resolveUrl'),
-            'remove_resolver' => array($this, 'renderRemove'),
-            'escape'         => array($this, 'esc'),
-            'translate'      => function ($v) { return _( $v ); },
-        ));
-
-        echo $renderer->renderRelatedRecords(
-            'item',
-            $stockId,
-            $related,
-            array()
-        );
-
-        echo '</div>';
+        return '';
     }
 
     /**
