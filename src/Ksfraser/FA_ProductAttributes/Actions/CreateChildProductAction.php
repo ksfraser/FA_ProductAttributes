@@ -307,6 +307,7 @@ class CreateChildProductAction
             'product_identifiers',
             'product_shipping_attributes',
             'product_warranty',
+            'product_lifecycle',
             'product_lifecycle_flag_assignments',
             'product_tag_assignments',
             'product_condition_assignments',

@@ -123,6 +123,54 @@ class CreateChildProductCloneOptionsTest extends TestCase
         $action->handle(['stock_id' => 'P']);
     }
 
+    public function testCloneProductAttributesCopiesLifecycleRow(): void
+    {
+        $variationsDao = $this->createMock(VariationsDao::class);
+        $variationsDao->method('getProductParent')->willReturn(null);
+        $variationsDao->method('getParentProductData')->willReturn(['stock_id' => 'P', 'description' => 'P']);
+        $coreDao = $this->createMock(ProductAttributesDao::class);
+        $coreDao->method('getProductParent')->willReturn(null);
+        $combosDao = $this->createMock(CombosDao::class);
+        $combosDao->method('listCombos')->willReturn([['id' => 1, 'slug_key' => 'red', 'child_stock_id' => null, 'value_set' => [['category_id'=>1,'value_id'=>1,'slug'=>'red']]]]);
+        $combosDao->method('listPoolChildStockIds')->willReturn([]);
+        $combosDao->method('listChildrenByParent')->willReturn([]);
+
+        $db = $this->createMock(DbAdapterInterface::class);
+        $db->method('getTablePrefix')->willReturn('fa_');
+        $db->method('query')->willReturnCallback(function ($sql) {
+            if (strpos($sql, 'FROM `fa_stock_master`') !== false) return [];
+            if (strpos($sql, 'SHOW COLUMNS FROM `fa_product_lifecycle`') !== false) {
+                return [
+                    ['Field' => 'stock_id'],
+                    ['Field' => 'status'],
+                    ['Field' => 'available_from'],
+                    ['Field' => 'discontinue_on'],
+                    ['Field' => 'clearance_note'],
+                ];
+            }
+            if (strpos($sql, 'FROM `fa_product_lifecycle`') !== false) {
+                return [[
+                    'stock_id' => 'P',
+                    'status' => 'active',
+                    'available_from' => '2026-01-01',
+                    'discontinue_on' => '2026-12-31',
+                    'clearance_note' => 'Note',
+                ]];
+            }
+            return [];
+        });
+        $db->expects($this->once())->method('execute')
+            ->with($this->stringContains('product_lifecycle'), $this->callback(function ($params) {
+                return ($params['stock_id'] ?? '') === 'P-red'
+                    && ($params['available_from'] ?? '') === '2026-01-01'
+                    && ($params['discontinue_on'] ?? '') === '2026-12-31'
+                    && ($params['clearance_note'] ?? '') === 'Note';
+            }));
+
+        $action = new CreateChildProductAction($variationsDao, $coreDao, $combosDao, $db);
+        $action->handle(['stock_id' => 'P']);
+    }
+
     /**
      * @return array{0:CreateChildProductAction,1:\PHPUnit\Framework\MockObject\MockObject}
      */
