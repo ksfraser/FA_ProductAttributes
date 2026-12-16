@@ -96,8 +96,8 @@ class MediaTab extends AbstractTab
         // POST handling and re-renders the full page, matching FA's own
         // post-submit behaviour. No JS asset registry needed: this module's
         // other tabs already emit inline scripts.
-        echo '<input type="hidden" name="stock_id" value="'
-            . htmlspecialchars($stockId, ENT_QUOTES, 'UTF-8') . '">';
+        // Do not emit name="stock_id" here: FA's items.php owns that field and
+        // a duplicate can make product selection "stick" to the wrong SKU.
         if ($maxUploadSize > 0) {
             echo '<input type="hidden" name="MAX_FILE_SIZE" value="' . (int)$maxUploadSize . '">';
         }
@@ -114,38 +114,25 @@ class MediaTab extends AbstractTab
         echo '<p><small>' . _('Accepted formats: JPEG, PNG, GIF.')
             . ($maxUploadSize > 0 ? ' ' . sprintf(_('Maximum size: %s bytes.'), number_format($maxUploadSize)) : '')
             . '</small></p>';
-        echo '<p><button type="button" id="pa_media_upload_btn">' . _('Upload Image') . '</button></p>';
+        echo '<p><button type="submit" name="pa_media_upload" id="pa_media_upload_btn" value="1">' . _('Upload Image') . '</button></p>';
         echo '<script>
 (function () {
     var btn = document.getElementById("pa_media_upload_btn");
     if (!btn) { return; }
-    var busy = false;
-    btn.addEventListener("click", function () {
-        if (busy) { return; }
+    btn.addEventListener("click", function (e) {
         var file = document.getElementById("pa_media_file");
         if (!file || !file.files || !file.files.length) {
+            e.preventDefault();
             alert(' . json_encode(_('Please choose a file first.')) . ');
             return;
         }
-        busy = true;
-        btn.disabled = true;
-        var fd = new FormData();
-        fd.append("stock_id", document.getElementById("stock_id")
-            ? document.getElementById("stock_id").value : "");
-        fd.append("_tabs_sel", "product_media");
-        fd.append("pa_media_upload", "1");
-        fd.append("media_file", file.files[0]);
-        var alt = document.getElementById("pa_media_alt");
-        if (alt) { fd.append("alt_text", alt.value); }
-        var sort = document.getElementById("pa_media_sort");
-        if (sort) { fd.append("sort_order", sort.value); }
-        fetch(window.location.href, {method: "POST", body: fd})
-            .then(function () { window.location.reload(); })
-            .catch(function () {
-                busy = false;
-                btn.disabled = false;
-                alert(' . json_encode(_('Upload failed — please try again.')) . ');
-            });
+        var form = btn.closest("form");
+        if (form) {
+            form.setAttribute("enctype", "multipart/form-data");
+            form.setAttribute("encoding", "multipart/form-data");
+            var tabs = form.querySelector("input[name=\"_tabs_sel\"]");
+            if (tabs) { tabs.value = "product_media"; }
+        }
     });
 })();
 </script>';
@@ -163,8 +150,18 @@ class MediaTab extends AbstractTab
             return;
         }
 
-        if (isset($_POST['pa_media_upload']) && isset($_FILES['media_file'])) {
-            $this->handleImageUpload($stockId, $_FILES['media_file']);
+        if (isset($_POST['pa_media_upload'])) {
+            if (isset($_FILES['media_file'])) {
+                $this->handleImageUpload($stockId, $_FILES['media_file']);
+            } else {
+                $maxPost = ini_get('post_max_size') ?: 'unknown';
+                $maxUpload = ini_get('upload_max_filesize') ?: 'unknown';
+                display_error(sprintf(
+                    _('No file received. Check PHP post_max_size (%s) / upload_max_filesize (%s) and web server limits.'),
+                    $maxPost,
+                    $maxUpload
+                ));
+            }
             return;
         }
 
