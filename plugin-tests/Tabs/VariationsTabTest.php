@@ -86,6 +86,22 @@ class VariationsTabTest extends TestCase
         $this->assertStringContainsString('create_child_product', $output);
     }
 
+    public function testRenderShowsSelectiveCloneCheckboxes(): void
+    {
+        $_SERVER['REQUEST_METHOD'] = 'GET';
+        $this->dao->expects($this->once())->method('getProductParent')->willReturn(null);
+
+        ob_start();
+        $this->tab->renderTabContent('SKU001');
+        $output = ob_get_clean();
+
+        $this->assertStringContainsString('name="clone_sales_price"', $output);
+        $this->assertStringContainsString('name="clone_purchase_data"', $output);
+        $this->assertStringContainsString('name="clone_urls"', $output);
+        $this->assertStringContainsString('name="clone_media"', $output);
+        $this->assertStringNotContainsString('<form', $output);
+    }
+
     public function testRenderShowsParentInfo(): void
     {
         $_SERVER['REQUEST_METHOD'] = 'GET';

@@ -514,8 +514,8 @@ class VariationSimilarityService
     {
         return
             "You are comparing two FrontAccounting stock items to decide whether they are variations (children) of the same parent product.\n"
-            . "Item A (stock_id: $a): short=\"{$aMeta['short']}\" long=\"{$aMeta['long']}\"\n"
-            . "Item B (stock_id: $b): short=\"{$bMeta['short']}\" long=\"{$bMeta['long']}\"\n"
+            . "Item A [stock_id=$a]: short=\"{$aMeta['short']}\" long=\"{$aMeta['long']}\"\n"
+            . "Item B [stock_id=$b]: short=\"{$bMeta['short']}\" long=\"{$bMeta['long']}\"\n"
             . "Consider shared product family, differing only in variable attributes (size, color, shape, finish, etc.).\n"
             . "Reply with ONLY a single integer 0-100: 100 = definitely variations of one parent, 0 = unrelated products.\n"
             . "Do not explain, do not add punctuation, just the integer.";
