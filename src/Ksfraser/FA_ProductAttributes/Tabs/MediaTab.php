@@ -98,9 +98,6 @@ class MediaTab extends AbstractTab
         // other tabs already emit inline scripts.
         // Do not emit name="stock_id" here: FA's items.php owns that field and
         // a duplicate can make product selection "stick" to the wrong SKU.
-        if ($maxUploadSize > 0) {
-            echo '<input type="hidden" name="MAX_FILE_SIZE" value="' . (int)$maxUploadSize . '">';
-        }
         echo '<table class="tablestyle_noborder">';
         echo '<tr><td>' . _('File') . '</td>';
         echo '<td><input type="file" name="media_file" id="pa_media_file" '
