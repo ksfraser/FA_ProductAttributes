@@ -232,16 +232,85 @@ class MediaTab extends AbstractTab
         $filename = $cleanStockId . '-' . $this->nextImageIndex($imageDir, $cleanStockId) . '.' . $ext;
         $dest = $imageDir . '/' . $filename;
 
-        if (!move_uploaded_file($file['tmp_name'], $dest)) {
-            display_error(_('Failed to save uploaded file.'));
-            return;
-        }
-
         $altText = trim((string)($_POST['alt_text'] ?? ''));
         $sortOrder = (int)($_POST['sort_order'] ?? 0);
 
-        $this->dao->addMedia($stockId, 'images/' . $filename, $altText, $sortOrder, 'image', false, '');
-        display_notification(_('Image uploaded successfully.'));
+        $stored = $this->storeViaAttachmentsHook((string)$file['tmp_name'], $dest, (string)($file['name'] ?? $filename), $mimeType, (int)$file['size'], $stockId);
+        if (!$stored['ok']) {
+            display_error($stored['error'] ?? _('Failed to save uploaded file.'));
+            return;
+        }
+
+        $storedUrl = (string)($stored['url'] ?? ('images/' . $filename));
+        $mediaType = (string)($stored['media_type'] ?? 'image');
+        $this->dao->addMedia($stockId, $storedUrl, $altText, $sortOrder, $mediaType, false, '');
+        $this->createMediaRelatedLink($stockId, $stored);
+        display_notification(_('Media uploaded successfully.'));
+    }
+
+    /**
+     * Try Attachments module hook first; fall back to local move.
+     *
+     * @return array{ok:bool,error?:string,url?:string,file_path?:string,media_type?:string,storage?:string}
+     */
+    private function storeViaAttachmentsHook(string $tmpName, string $destPath, string $originalName, string $mime, int $size, string $stockId): array
+    {
+        $payload = [
+            'file_path' => $tmpName,
+            'dest_path' => $destPath,
+            'original_name' => $originalName,
+            'mime_type' => $mime,
+            'file_size' => $size,
+            'stock_id' => $stockId,
+            'entity_type' => 'stock_master',
+            'entity_id' => $stockId,
+            'is_uploaded' => true,
+            'allow_local_fallback' => false,
+        ];
+        if (function_exists('hook_invoke_first')) {
+            try {
+                $res = hook_invoke_first('attachments_store_media', $payload);
+                if (is_array($res) && !empty($res['ok'])) {
+                    $res['media_type'] = (strpos($mime, 'video/') === 0 || ($res['storage'] ?? '') === 'youtube') ? 'video' : 'image';
+                    return $res;
+                }
+                if (is_array($res) && isset($res['ok']) && empty($res['ok']) && !empty($res['error'])) {
+                    return $res;
+                }
+            } catch (\Throwable $e) {
+                // fall back to local
+            }
+        }
+
+        if (!@move_uploaded_file($tmpName, $destPath)) {
+            return ['ok' => false, 'error' => _('Failed to save uploaded file.')];
+        }
+        return ['ok' => true, 'storage' => 'local', 'file_path' => $destPath, 'url' => 'images/' . basename($destPath), 'media_type' => 'image'];
+    }
+
+    private function createMediaRelatedLink(string $stockId, array $stored): void
+    {
+        if (empty($stored['url']) && empty($stored['file_path'])) {
+            return;
+        }
+        $url = (string)($stored['url'] ?? $stored['file_path'] ?? '');
+        $name = (string)($stored['original_name'] ?? basename($url));
+        $storage = (string)($stored['storage'] ?? 'local');
+        $payload = [
+            'left_type' => 'stock_master',
+            'left_id' => $stockId,
+            'right_type' => $storage === 'youtube' ? 'youtube_video' : 'attachment',
+            'right_id' => (string)($stored['video_id'] ?? $url),
+            'relation' => 'media',
+            'meta' => ['url' => $url, 'name' => $name, 'storage' => $storage],
+        ];
+        try {
+            if (function_exists('hook_invoke_all')) {
+                hook_invoke_all('related_link_create', $payload);
+            }
+        } catch (\Throwable $e) {
+            // non-fatal
+        }
     }
 
     private function nextImageIndex(string $imageDir, string $cleanStockId): int
