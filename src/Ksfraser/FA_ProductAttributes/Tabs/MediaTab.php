@@ -87,31 +87,27 @@ class MediaTab extends AbstractTab
         global $SysPrefs;
         $maxUploadSize = isset($SysPrefs->max_image_size) ? (int)$SysPrefs->max_image_size : 500000;
 
-        echo '<fieldset><legend>' . _('Upload Image') . '</legend>';
+        echo '<fieldset><legend>' . _('Upload Media') . '</legend>';
         // Issue #11: the host item page renders every tab inside a single,
         // urlencoded start_form() (no CSRF token in FA). A nested multipart
-        // <form> is therefore flattened away by the HTML parser, so a plain
-        // submit never populates $_FILES. The upload button instead posts a
-        // FormData body with fetch() to the SAME page URL — FA re-runs its
-        // POST handling and re-renders the full page, matching FA's own
-        // post-submit behaviour. No JS asset registry needed: this module's
-        // other tabs already emit inline scripts.
+        // <form> is therefore flattened away by the HTML parser, so we ensure
+        // the host form posts multipart and keep tab selection on this tab.
         // Do not emit name="stock_id" here: FA's items.php owns that field and
         // a duplicate can make product selection "stick" to the wrong SKU.
         echo '<table class="tablestyle_noborder">';
         echo '<tr><td>' . _('File') . '</td>';
         echo '<td><input type="file" name="media_file" id="pa_media_file" '
-            . 'accept="image/jpeg,image/png,image/gif"></td></tr>';
-        echo '<tr><td>' . _('Alt Text') . '</td>';
+            . 'accept="image/jpeg,image/png,image/gif,video/mp4,video/webm,video/quicktime"></td></tr>';
+        echo '<tr><td>' . _('Alt Text / Description') . '</td>';
         echo '<td><input type="text" name="alt_text" id="pa_media_alt" maxlength="255" '
-            . 'style="width:100%" placeholder="Describe the image for accessibility"></td></tr>';
+            . 'style="width:100%" placeholder="Describe the media for accessibility"></td></tr>';
         echo '<tr><td>' . _('Sort Order') . '</td>';
         echo '<td><input type="number" name="sort_order" id="pa_media_sort" min="0" value="0"></td></tr>';
         echo '</table>';
-        echo '<p><small>' . _('Accepted formats: JPEG, PNG, GIF.')
-            . ($maxUploadSize > 0 ? ' ' . sprintf(_('Maximum size: %s bytes.'), number_format($maxUploadSize)) : '')
+        echo '<p><small>' . _('Accepted formats: JPEG, PNG, GIF, MP4, WebM, MOV.')
+            . ($maxUploadSize > 0 ? ' ' . sprintf(_('Maximum image size: %s bytes (videos may use Attachments/YouTube delegation).'), number_format($maxUploadSize)) : '')
             . '</small></p>';
-        echo '<p><button type="submit" name="pa_media_upload" id="pa_media_upload_btn" value="1">' . _('Upload Image') . '</button></p>';
+        echo '<p><button type="submit" name="pa_media_upload" id="pa_media_upload_btn" value="1">' . _('Upload Media') . '</button></p>';
         echo '<script>
 (function () {
     var btn = document.getElementById("pa_media_upload_btn");
@@ -203,18 +199,21 @@ class MediaTab extends AbstractTab
             return;
         }
 
-        $allowedTypes = ['image/jpeg' => 'jpg', 'image/png' => 'png', 'image/gif' => 'gif'];
+        $allowedImageTypes = ['image/jpeg' => 'jpg', 'image/png' => 'png', 'image/gif' => 'gif'];
+        $allowedVideoTypes = ['video/mp4' => 'mp4', 'video/webm' => 'webm', 'video/quicktime' => 'mov'];
         $finfo = new \finfo(FILEINFO_MIME_TYPE);
-        $mimeType = $finfo->file($file['tmp_name']);
+        $mimeType = (string)$finfo->file($file['tmp_name']);
+        $isImage = isset($allowedImageTypes[$mimeType]);
+        $isVideo = isset($allowedVideoTypes[$mimeType]);
 
-        if (!isset($allowedTypes[$mimeType])) {
-            display_error(_('Only JPEG, PNG, and GIF images are accepted.'));
+        if (!$isImage && !$isVideo) {
+            display_error(_('Only JPEG/PNG/GIF images or MP4/WebM/MOV videos are accepted.'));
             return;
         }
 
         global $SysPrefs;
         $maxSize = isset($SysPrefs->max_image_size) ? (int)$SysPrefs->max_image_size : 500000;
-        if ($maxSize > 0 && $file['size'] > $maxSize) {
+        if ($isImage && $maxSize > 0 && $file['size'] > $maxSize) {
             display_error(sprintf(
                 _('File exceeds maximum image size of %s bytes.'),
                 number_format($maxSize)
@@ -222,15 +221,15 @@ class MediaTab extends AbstractTab
             return;
         }
 
-        $imageDir = company_path() . '/images';
-        if (!is_dir($imageDir)) {
-            @mkdir($imageDir, 0755, true);
+        $mediaDir = $isVideo ? (company_path() . '/attachments') : (company_path() . '/images');
+        if (!is_dir($mediaDir)) {
+            @mkdir($mediaDir, 0755, true);
         }
 
-        $ext = $allowedTypes[$mimeType];
-        $cleanStockId = item_img_name($stockId);
-        $filename = $cleanStockId . '-' . $this->nextImageIndex($imageDir, $cleanStockId) . '.' . $ext;
-        $dest = $imageDir . '/' . $filename;
+        $ext = $isImage ? $allowedImageTypes[$mimeType] : $allowedVideoTypes[$mimeType];
+        $cleanStockId = function_exists('item_img_name') ? item_img_name($stockId) : preg_replace('/[^a-zA-Z0-9_-]/', '_', $stockId);
+        $filename = $cleanStockId . '-' . uniqid('', true) . '.' . $ext;
+        $dest = $mediaDir . '/' . $filename;
 
         $altText = trim((string)($_POST['alt_text'] ?? ''));
         $sortOrder = (int)($_POST['sort_order'] ?? 0);
@@ -285,7 +284,9 @@ class MediaTab extends AbstractTab
         if (!@move_uploaded_file($tmpName, $destPath)) {
             return ['ok' => false, 'error' => _('Failed to save uploaded file.')];
         }
-        return ['ok' => true, 'storage' => 'local', 'file_path' => $destPath, 'url' => 'images/' . basename($destPath), 'media_type' => 'image'];
+        $isVideo = (strpos($mime, 'video/') === 0);
+        $url = $isVideo ? ('attachments/' . basename($destPath)) : ('images/' . basename($destPath));
+        return ['ok' => true, 'storage' => 'local', 'file_path' => $destPath, 'url' => $url, 'media_type' => $isVideo ? 'video' : 'image'];
     }
 
     private function createMediaRelatedLink(string $stockId, array $stored): void
