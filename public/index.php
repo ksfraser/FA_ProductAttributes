@@ -47,19 +47,18 @@ register_shutdown_function(function () {
     }
 });
 
-// Load the Composer autoloader.
-$vendorAutoload = __DIR__ . '/../vendor/autoload.php';
-if (!is_file($vendorAutoload)) {
-    $vendorAutoload = __DIR__ . '/../../vendor/autoload.php';
-}
-if (is_file($vendorAutoload)) {
-    require_once $vendorAutoload;
-}
-
-// Preload the FA database adapter before session.inc registers the other
+// Preload only the FA database adapter before session.inc registers the other
 // modules' autoloaders. Some deployed modules vendor older ksf-modules-dao
-// copies that declare the same class name; preloading here guarantees this
-// module's newer implementation is the one used for the request.
+// copies that declare the same class name; requiring this file directly avoids
+// loading ksf-fa-common's older ComposerDependencies helper early (which calls
+// chdir() without restoring it during other modules' hook initialization).
+$daoDir = __DIR__ . '/../vendor/ksfraser/ksf-modules-dao/src/Db';
+if (is_file($daoDir . '/DbAdapterInterface.php')) {
+    require_once $daoDir . '/DbAdapterInterface.php';
+}
+if (is_file($daoDir . '/FrontAccountingDbAdapter.php')) {
+    require_once $daoDir . '/FrontAccountingDbAdapter.php';
+}
 class_exists(\Ksfraser\ModulesDAO\Db\FrontAccountingDbAdapter::class);
 
 // Security area MUST be set before session.inc is included.

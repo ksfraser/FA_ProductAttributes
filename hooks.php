@@ -530,7 +530,7 @@ class hooks_FA_ProductAttributes extends hooks
         chdir(__DIR__);
         $output = [];
         $returnCode = 0;
-        exec('composer install --no-interaction --prefer-dist 2>&1', $output, $returnCode);
+        exec('composer install --no-dev --no-interaction --prefer-dist 2>&1', $output, $returnCode);
         if (is_string($prevCwd) && $prevCwd !== '') {
             @chdir($prevCwd);
         }
