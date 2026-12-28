@@ -291,26 +291,39 @@ class MediaTab extends AbstractTab
 
     private function createMediaRelatedLink(string $stockId, array $stored): void
     {
-        if (empty($stored['url']) && empty($stored['file_path'])) {
+        $url = (string)($stored['url'] ?? $stored['file_path'] ?? '');
+        if (!empty($stored['attachment_id'])) {
+            $rhsId = (string)$stored['attachment_id'];
+        } elseif ($url !== '') {
+            $rhsId = $url;
+        } else {
             return;
         }
-        $url = (string)($stored['url'] ?? $stored['file_path'] ?? '');
-        $name = (string)($stored['original_name'] ?? basename($url));
-        $storage = (string)($stored['storage'] ?? 'local');
+        $dtoClass = '\\ksfraser\\RelatedTo\\DTO\\RelatedRecordDto';
+        if (function_exists('hook_invoke') && class_exists($dtoClass)) {
+            try {
+                $dto = new $dtoClass('item', $stockId, 'attachment', $rhsId, 'media');
+                hook_invoke('ksf_FA_RelatedTo', 'RELATE_RECORDS', $dto, null);
+            } catch (\Throwable $e) {
+            }
+        }
         $payload = [
-            'left_type' => 'stock_master',
-            'left_id' => $stockId,
-            'right_type' => $storage === 'youtube' ? 'youtube_video' : 'attachment',
-            'right_id' => (string)($stored['video_id'] ?? $url),
-            'relation' => 'media',
-            'meta' => ['url' => $url, 'name' => $name, 'storage' => $storage],
+            'lhs_type' => 'item',
+            'lhs_id' => $stockId,
+            'rhs_type' => 'attachment',
+            'rhs_id' => $rhsId,
+            'link_role' => 'media',
+            'meta' => [
+                'url' => $url,
+                'name' => (string)($stored['original_name'] ?? basename($url)),
+                'storage' => (string)($stored['storage'] ?? 'local'),
+            ],
         ];
         try {
             if (function_exists('hook_invoke_all')) {
                 hook_invoke_all('related_link_create', $payload);
             }
         } catch (\Throwable $e) {
-            // non-fatal
         }
     }
 
