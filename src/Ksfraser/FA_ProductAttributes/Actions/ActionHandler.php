@@ -77,36 +77,55 @@ class ActionHandler
     public function handle(string $action, array $postData): ?string
     {
         try {
+            $payload = ['action' => $action, 'post' => $postData];
+            $isSave = (strpos($action, 'upsert_') === 0 || strpos($action, 'add_') === 0 || strpos($action, 'update_') === 0
+                || strpos($action, 'set_') === 0 || strpos($action, 'generate_') === 0 || strpos($action, 'create_') === 0
+                || strpos($action, 'clone_') === 0 || strpos($action, 'assign_') === 0 || strpos($action, 'remove_') === 0
+                || strpos($action, 'delete_') === 0 || strpos($action, 'make_') === 0 || strpos($action, 'reactivate_') === 0);
+            if ($isSave && function_exists('hook_invoke_all')) {
+                hook_invoke_all('fa_product_attributes_before_save', $payload);
+                hook_invoke_all('product_attributes_before_save', $payload);
+            }
             switch ($action) {
                 case 'upsert_category':
-                    return (new UpsertCategoryAction($this->variationsDao, $this->dbAdapter))->handle($postData);
+                    $result = (new UpsertCategoryAction($this->variationsDao, $this->dbAdapter))->handle($postData);
+                    break;
 
                 case 'delete_category':
-                    return (new DeleteCategoryAction($this->variationsDao, $this->dbAdapter))->handle($postData);
+                    $result = (new DeleteCategoryAction($this->variationsDao, $this->dbAdapter))->handle($postData);
+                    break;
 
                 case 'add_assignment':
-                    return (new AddAssignmentAction($this->productAttributesDao))->handle($postData);
+                    $result = (new AddAssignmentAction($this->productAttributesDao))->handle($postData);
+                    break;
 
                 case 'delete_assignment':
-                    return (new DeleteAssignmentAction($this->productAttributesDao))->handle($postData);
+                    $result = (new DeleteAssignmentAction($this->productAttributesDao))->handle($postData);
+                    break;
 
                 case 'add_category_assignment':
-                    return (new AddCategoryAssignmentAction($this->productAttributesDao))->handle($postData);
+                    $result = (new AddCategoryAssignmentAction($this->productAttributesDao))->handle($postData);
+                    break;
 
                 case 'remove_category_assignment':
-                    return (new RemoveCategoryAssignmentAction($this->productAttributesDao))->handle($postData);
+                    $result = (new RemoveCategoryAssignmentAction($this->productAttributesDao))->handle($postData);
+                    break;
 
                 case 'update_category_assignments':
-                    return (new UpdateCategoryAssignmentsAction($this->productAttributesDao))->handle($postData);
+                    $result = (new UpdateCategoryAssignmentsAction($this->productAttributesDao))->handle($postData);
+                    break;
 
                 case 'upsert_value':
-                    return (new UpsertValueAction($this->productAttributesDao))->handle($postData);
+                    $result = (new UpsertValueAction($this->productAttributesDao))->handle($postData);
+                    break;
 
                 case 'delete_value':
-                    return (new DeleteValueAction($this->variationsDao, $this->dbAdapter))->handle($postData);
+                    $result = (new DeleteValueAction($this->variationsDao, $this->dbAdapter))->handle($postData);
+                    break;
 
                 case 'generate_variations':
-                    return (new GenerateVariationsAction($this->productAttributesDao, $this->dbAdapter, $this->shippingAttributesDao))->handle($postData);
+                    $result = (new GenerateVariationsAction($this->productAttributesDao, $this->dbAdapter, $this->shippingAttributesDao))->handle($postData);
+                    break;
 
                 case 'generate_combos':
                     return (new GenerateCombosAction(
@@ -124,47 +143,57 @@ class ActionHandler
                     ))->handle($postData);
 
                 case 'update_product_types':
-                    return (new UpdateProductTypesAction($this->productAttributesDao, $this->dbAdapter))->handle($postData);
+                    $result = (new UpdateProductTypesAction($this->productAttributesDao, $this->dbAdapter))->handle($postData);
+                    break;
 
                 case 'make_inactive':
-                    return (new MakeInactiveAction($this->variationsDao, $this->dbAdapter))->handle($postData);
+                    $result = (new MakeInactiveAction($this->variationsDao, $this->dbAdapter))->handle($postData);
+                    break;
 
                 case 'reactivate_variations':
-                    return (new ReactivateVariationsAction($this->variationsDao, $this->dbAdapter))->handle($postData);
+                    $result = (new ReactivateVariationsAction($this->variationsDao, $this->dbAdapter))->handle($postData);
+                    break;
 
                 case 'create_missing_variations':
-                    return (new CreateMissingVariationsAction($this->variationsDao, $this->productAttributesDao, $this->dbAdapter, $this->shippingAttributesDao))->handle($postData);
+                    $result = (new CreateMissingVariationsAction($this->variationsDao, $this->productAttributesDao, $this->dbAdapter, $this->shippingAttributesDao))->handle($postData);
+                    break;
 
                 case 'assign_parent':
-                    return (new AssignParentAction($this->variationsDao, $this->dbAdapter))->handle($postData);
+                    $result = (new AssignParentAction($this->variationsDao, $this->dbAdapter))->handle($postData);
+                    break;
 
                 case 'upsert_shipping_attributes':
                     if ($this->shippingAttributesDao !== null) {
-                        return (new UpsertShippingAttributesAction($this->shippingAttributesDao))->handle($postData);
+                        $result = (new UpsertShippingAttributesAction($this->shippingAttributesDao))->handle($postData);
+                    break;
                     }
                     return null;
 
                 case 'clone_shipping_to_variations':
                     if ($this->shippingAttributesDao !== null) {
-                        return (new CloneShippingToVariationsAction($this->shippingAttributesDao))->handle($postData);
+                        $result = (new CloneShippingToVariationsAction($this->shippingAttributesDao))->handle($postData);
+                    break;
                     }
                     return null;
 
                 case 'upsert_identifiers':
                     if ($this->identifiersDao !== null) {
-                        return (new UpsertProductIdentifiersAction($this->identifiersDao))->handle($postData);
+                        $result = (new UpsertProductIdentifiersAction($this->identifiersDao))->handle($postData);
+                    break;
                     }
                     return null;
 
                 case 'clone_identifiers_to_variations':
                     if ($this->identifiersDao !== null) {
-                        return (new CloneIdentifiersToVariationsAction($this->identifiersDao))->handle($postData);
+                        $result = (new CloneIdentifiersToVariationsAction($this->identifiersDao))->handle($postData);
+                    break;
                     }
                     return null;
 
                 case 'upsert_lifecycle':
                     if ($this->lifecycleDao !== null) {
-                        return (new UpsertProductLifecycleAction($this->lifecycleDao))->handle($postData);
+                        $result = (new UpsertProductLifecycleAction($this->lifecycleDao))->handle($postData);
+                    break;
                     }
                     return null;
 
@@ -179,51 +208,70 @@ class ActionHandler
 
                 case 'upsert_tag':
                     if ($this->tagsDao !== null) {
-                        return (new UpsertTagAction($this->tagsDao))->handle($postData);
+                        $result = (new UpsertTagAction($this->tagsDao))->handle($postData);
+                    break;
                     }
                     return null;
 
                 case 'delete_tag':
                     if ($this->tagsDao !== null) {
-                        return (new DeleteTagAction($this->tagsDao))->handle($postData);
+                        $result = (new DeleteTagAction($this->tagsDao))->handle($postData);
+                    break;
                     }
                     return null;
 
                 case 'add_tag_assignment':
                     if ($this->tagsDao !== null) {
-                        return (new AddTagAssignmentAction($this->tagsDao))->handle($postData);
+                        $result = (new AddTagAssignmentAction($this->tagsDao))->handle($postData);
+                    break;
                     }
                     return null;
 
                 case 'remove_tag_assignment':
                     if ($this->tagsDao !== null) {
-                        return (new RemoveTagAssignmentAction($this->tagsDao))->handle($postData);
+                        $result = (new RemoveTagAssignmentAction($this->tagsDao))->handle($postData);
+                    break;
                     }
                     return null;
 
                 case 'add_product_media':
                     if ($this->mediaDao !== null) {
-                        return (new AddProductMediaAction($this->mediaDao))->handle($postData);
+                        $result = (new AddProductMediaAction($this->mediaDao))->handle($postData);
+                    break;
                     }
                     return null;
 
                 case 'delete_product_media':
                     if ($this->mediaDao !== null) {
-                        return (new DeleteProductMediaAction($this->mediaDao))->handle($postData);
+                        $result = (new DeleteProductMediaAction($this->mediaDao))->handle($postData);
+                    break;
                     }
                     return null;
 
                 case 'set_media_variation_links':
                     if ($this->mediaDao !== null) {
-                        return (new SetMediaVariationLinksAction($this->mediaDao))->handle($postData);
+                        $result = (new SetMediaVariationLinksAction($this->mediaDao))->handle($postData);
+                    break;
                     }
                     return null;
 
                 default:
-                    return null;
+                    $result = null;
+                    break;
             }
-        } catch (\Exception $e) {
-            return null;
+        } catch (\Throwable $e) {
+            error_log('[FA_ProductAttributes] Action "' . $action . '" failed: ' . $e->getMessage());
+            if (function_exists('display_error')) {
+                display_error(sprintf(_('Product attribute action "%s" failed: %s'), $action, $e->getMessage()));
+            }
+            $result = null;
         }
+
+        if ($isSave && function_exists('hook_invoke_all')) {
+            $after = ['action' => $action, 'post' => $postData, 'result' => $result];
+            hook_invoke_all('fa_product_attributes_after_save', $after);
+            hook_invoke_all('product_attributes_after_save', $after);
+        }
+        return $result;
     }
 }
