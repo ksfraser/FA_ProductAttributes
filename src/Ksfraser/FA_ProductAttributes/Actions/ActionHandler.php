@@ -128,11 +128,12 @@ class ActionHandler
                     break;
 
                 case 'generate_combos':
-                    return (new GenerateCombosAction(
+                    $result = (new GenerateCombosAction(
                         $this->productAttributesDao,
                         new \Ksfraser\FA_ProductAttributes\Variations\Dao\CombosDao($this->dbAdapter),
                         $this->dbAdapter
                     ))->handle($postData);
+                    break;
 
                 case 'create_child_product':
                     return (new CreateChildProductAction(
@@ -199,10 +200,11 @@ class ActionHandler
 
                 case 'clone_lifecycle_to_variations':
                     if ($this->lifecycleDao !== null) {
-                        return (new CloneLifecycleToVariationsAction(
+                        $result = (new CloneLifecycleToVariationsAction(
                             $this->lifecycleDao,
                             $this->productAttributesDao
                         ))->handle($postData);
+                        break;
                     }
                     return null;
 
